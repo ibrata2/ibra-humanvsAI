@@ -7,20 +7,39 @@ on:
 permissions:
   contents: write
 jobs:
-  release:
+  engine-check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Read version
-        run: echo "V=$(tr -d ' \n\r' < VERSION)" >> "$GITHUB_ENV"
-      - name: Build zip
+      - name: Free AI engine answers
         run: |
-          mkdir -p IBRA-HUMAN
-          cp index.html "IBRA-HUMAN/IBRA HUMAN.html"
-          cp release/welcome.txt "IBRA-HUMAN/اهلا وسهلا - معلومات المطور.txt"
-          cp release/install.txt "IBRA-HUMAN/طريقة التشغيل.txt"
-          zip -r "IBRA-HUMAN-${V}.zip" IBRA-HUMAN
-          cp index.html "IBRA-HUMAN.html"
+          curl -s -m 90 -D - https://text.pollinations.ai/openai -H 'Content-Type: application/json' -H 'Origin: https://ibraprogram.netlify.app' \
+            -d '{"model":"openai","messages":[{"role":"user","content":"Reply with one Arabic word: تمام"}]}' | tee out.txt
+          grep -qi 'access-control-allow-origin' out.txt && echo "CORS OK"
+          grep -q 'choices' out.txt
+  build:
+    needs: engine-check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Version
+        shell: bash
+        run: |
+          V=$(tr -d ' \n\r' < VERSION); echo "V=$V" >> "$GITHUB_ENV"
+          npm pkg set version="${V#v}"
+      - run: npm install
+      - run: npm run dist
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p "IBRA-HUMAN-$V"
+          cp dist/IBRA-HUMAN-Setup-*.exe "IBRA-HUMAN-$V/"
+          cp release/welcome.txt "IBRA-HUMAN-$V/اهلا وسهلا - معلومات المطور.txt"
+          cp release/install.txt "IBRA-HUMAN-$V/طريقة التثبيت.txt"
+          7z a "IBRA-HUMAN-$V.zip" "IBRA-HUMAN-$V"
+          cp index.html IBRA-HUMAN.html
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.V }}
@@ -29,4 +48,5 @@ jobs:
           body_path: telegram-post.txt
           files: |
             IBRA-HUMAN-${{ env.V }}.zip
+            dist/IBRA-HUMAN-Setup-*.exe
             IBRA-HUMAN.html

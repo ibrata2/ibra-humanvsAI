@@ -63,6 +63,9 @@ mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 2px}
 #about a{color:var(--vio);font-weight:700}
 .links{display:flex;flex-wrap:wrap;gap:14px;margin-top:6px}
 pre.post{white-space:pre-wrap;background:var(--bg);border:1px solid var(--edge);border-radius:12px;padding:12px;font:15px/1.8 inherit;font-family:inherit}
+.engine{align-self:center;font-size:13px;font-weight:700;border-radius:999px;padding:6px 12px;border:1px solid var(--edge)}
+.engine.ok{color:var(--grn);border-color:var(--grn)}.engine.warn{color:var(--gold);border-color:var(--gold)}.engine.bad{color:var(--red);border-color:var(--red)}
+ol.steps{margin:8px 0;padding-right:20px}ol.steps li{margin:4px 0}
 footer{color:var(--mute);font-size:13px;text-align:center;padding-bottom:24px}
 </style>
 </head><body>
@@ -76,7 +79,9 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding-bottom:24px}
 <nav>
 <button class="tab" aria-pressed="true" data-v="check">فحص وتنظيف</button>
 <button class="tab" aria-pressed="false" data-v="write">كتابة جديدة</button>
+<button class="tab" aria-pressed="false" data-v="settings">الإعدادات</button>
 <button class="tab" aria-pressed="false" data-v="about">حول</button>
+<span class="engine" id="engine">المحرك: ...</span>
 </nav>
 </header>
 
@@ -145,6 +150,27 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding-bottom:24px}
 </div>
 </section>
 
+<section id="v-settings" hidden>
+<div class="card" style="margin-top:16px">
+<h2>محرك الذكاء الاصطناعي</h2>
+<p id="engNow" class="meta"></p>
+<p>التطبيق يشتغل بدون أي إعداد على المحرك المجاني. لنتائج أدق وأسرع بالعربي، ضع مفتاح Google Gemini المجاني:</p>
+<ol class="steps">
+<li>افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> وسجّل بحساب Gmail.</li>
+<li>اضغط Create API key وانسخ المفتاح.</li>
+<li>الصقه هنا واضغط حفظ واختبار.</li>
+</ol>
+<input type="text" id="gKey" dir="ltr" placeholder="AIza..." autocomplete="off">
+<div class="row">
+<button class="btn" id="bKey">حفظ واختبار</button>
+<button class="btn ghost" id="bKeyDel">حذف المفتاح (رجوع للمجاني)</button>
+<button class="btn ghost" id="bTest">اختبار المحرك الحالي</button>
+</div>
+<div class="status" id="kst"></div>
+<p class="note">المفتاح يُحفظ على جهازك فقط، ولا يُرسل لأي مكان غير Google.</p>
+</div>
+</section>
+
 <section id="v-about" hidden>
 <div class="card" id="about">
 <h2>حول IBRA HUMAN</h2>
@@ -164,6 +190,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding-bottom:24px}
 ✅ يكتب لك بحث أو تقرير أو قصة جديدة من موضوع بس
 ✅ يقرأ Word و Excel و PDF و PowerPoint و txt والصور والروابط
 ✅ بدون حد لعدد الكلمات أو الحروف
+✅ برنامج ويندوز يشتغل مجاناً بدون أي إعداد
 
 برمجة وتطوير ابراهيم الخزرجي
 🌐 https://ibraprogram.netlify.app/
@@ -183,11 +210,65 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding-bottom:24px}
 <script>
 {
 const $=id=>document.getElementById(id);
-let sample=null,downloads=null,ctl=null,lastHL=[];
-(async()=>{try{sample=await window.claude?.use("sample");downloads=await window.claude?.use("downloads")}catch(e){}if(!sample){$("bHuman").disabled=true;$("bWrite").disabled=true;$("st").textContent="إعادة الكتابة تحتاج فتح التطبيق داخل Claude. الفحص المحلي والتنظيف يعملان."}})();
+let downloads=null,ctl=null,lastHL=[];
+// ================= AI ENGINE (real) =================
+// 1) inside Claude: Claude  2) Gemini key: Google Gemini  3) no key: free Pollinations engine
+const store={get:k=>{try{return localStorage.getItem(k)||""}catch(e){return""}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
+const sleep=(ms,signal)=>new Promise((r,j)=>{const t=setTimeout(r,ms);signal?.addEventListener("abort",()=>{clearTimeout(t);j({code:"cancelled"})},{once:true})});
+const blob64=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.readAsDataURL(b)});
+const AI={mode:"none",s:null,key:"",model:"",lastFree:0,
+async init(){try{const s=await window.claude?.use("sample");if(s){this.s=s;this.mode="claude"}}catch(e){}
+ try{downloads=await window.claude?.use("downloads")}catch(e){}
+ if(this.mode!=="claude"){this.key=store.get("ibraGeminiKey");this.mode=this.key?"gemini":"free"}badge()},
+async geminiModel(){if(this.model)return this.model;const saved=store.get("ibraGeminiModel");
+ try{const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key="+encodeURIComponent(this.key));const j=await r.json();
+  if(!r.ok)throw{code:"bad_key",message:j?.error?.message||"المفتاح غير صالح"};
+  const ok=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")&&/flash/.test(m.name)&&!/live|tts|image|audio|embed|transcribe|translate|exp|preview|lite/.test(m.name))
+   .map(m=>m.name.replace("models/","")).sort((a,b)=>{const v=s=>parseFloat((s.match(/(\d+(\.\d+)?)/)||[0,0])[1]);return v(b)-v(a)});
+  this.model=ok[0]||saved||"gemini-flash-latest"}catch(e){if(e.code)throw e;this.model=saved||"gemini-flash-latest"}
+ store.set("ibraGeminiModel",this.model);return this.model},
+async text(prompt,{onText,signal,images,json}={}){
+ if(this.mode==="claude"){if(json)return this.s.json(prompt,{signal,images,modelTier:"default"});const r=await this.s(prompt,{signal,images,onText,cache:false});return r.text}
+ if(this.mode==="gemini")return this.gemini(prompt,{onText,signal,images,json});
+ if(images?.length)throw{code:"no_vision"};
+ return this.free(prompt,{onText,signal,json})},
+async gemini(prompt,{onText,signal,images,json}){const model=await this.geminiModel();
+ const parts=[{text:prompt}];for(const b of images||[])parts.push({inline_data:{mime_type:b.type||"image/jpeg",data:await blob64(b)}});
+ const body={contents:[{role:"user",parts}],generationConfig:{temperature:json?0.2:0.95,maxOutputTokens:16384,...(json?{responseMimeType:"application/json"}:{})}};
+ for(let attempt=0;attempt<2;attempt++){
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(this.key)}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal});
+  if(r.status===429&&attempt===0){status("وصلت حد Gemini المجاني بالدقيقة، انتظار 20 ثانية...");await sleep(20000,signal);continue}
+  if(!r.ok){let m="";try{m=(await r.json())?.error?.message}catch(e){}throw{code:r.status===400||r.status===403?"bad_key":"upstream_error",message:m}}
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf="",text="";
+  for(;;){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+   while((i=buf.indexOf("\n"))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith("data:"))continue;
+    try{const d=JSON.parse(line.slice(5));if(d.promptFeedback?.blockReason)throw{code:"refused"};const t=(d.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");if(t){text+=t;onText?.({text})}}catch(e){if(e.code)throw e}}}
+  if(!text.trim())throw{code:"empty_completion"};return json?parseJSON(text):text}},
+async free(prompt,{onText,signal,json}){
+ for(let attempt=0;attempt<3;attempt++){
+  const wait=this.lastFree+31000-Date.now();if(wait>0){const end=Date.now()+wait;const iv=setInterval(()=>status(`المحرك المجاني: طلب كل 30 ثانية، الانتظار ${Math.ceil((end-Date.now())/1000)} ث... (ضع مفتاح Gemini المجاني بالإعدادات حتى يصير فوري)`),1000);try{await sleep(wait,signal)}finally{clearInterval(iv)}}
+  this.lastFree=Date.now();status("المحرك المجاني يكتب...");
+  let r;try{r=await fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"Content-Type":"application/json"},signal,body:JSON.stringify({model:"openai",messages:[{role:"user",content:prompt}],...(json?{response_format:{type:"json_object"}}:{})})})}catch(e){if(signal?.aborted)throw{code:"cancelled"};throw{code:"offline"}}
+  if(r.status===402||r.status===429){const ra=+r.headers.get("Retry-After")||31;this.lastFree=Date.now()+ra*1000-31000;continue}
+  if(!r.ok)throw{code:"upstream_error"};
+  const j=await r.json();const text=j?.choices?.[0]?.message?.content||"";if(!text.trim())throw{code:"empty_completion"};onText?.({text});return json?parseJSON(text):text}
+ throw{code:"rate_limited"}},
+async ocr(blobs,label){
+ if(this.mode==="claude"){const lim=await this.s.limits().catch(()=>null);const max=lim?.images?.maxCount||1;let out="";for(let i=0;i<blobs.length;i+=max){status(`قراءة النص من ${label} (${Math.min(i+max,blobs.length)}/${blobs.length})...`);out+=await this.text(OCR_PROMPT,{images:blobs.slice(i,i+max)})+"\n\n"}return out.trim()}
+ if(this.mode==="gemini"){let out="";for(let i=0;i<blobs.length;i+=4){status(`قراءة النص من ${label} (${Math.min(i+4,blobs.length)}/${blobs.length})...`);out+=await this.text(OCR_PROMPT,{images:blobs.slice(i,i+4)})+"\n\n"}return out.trim()}
+ if(!window.Tesseract){status("تحميل قارئ النصوص (أول مرة فقط)...");await new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";s.onload=ok;s.onerror=()=>no({code:"offline"});document.head.appendChild(s)})}
+ const w=await Tesseract.createWorker(["ara","eng"]);let out="";
+ try{for(let i=0;i<blobs.length;i++){status(`قراءة النص من ${label} (${i+1}/${blobs.length})...`);out+=(await w.recognize(blobs[i])).data.text+"\n\n"}}finally{await w.terminate()}
+ return out.trim()}};
+const OCR_PROMPT="استخرج كل النص الموجود في الصور التالية حرفياً وبنفس ترتيبه، بدون أي تعليق أو شرح. إذا لم يوجد نص اكتب: (لا يوجد نص).";
+function parseJSON(t){try{return JSON.parse(t)}catch(e){}const m=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(m)try{return JSON.parse(m[1])}catch(e){}const a=t.indexOf("{"),b=t.lastIndexOf("}");if(a>=0&&b>a)try{return JSON.parse(t.slice(a,b+1))}catch(e){}throw{code:"invalid_json"}}
+function status(m){$("st").textContent=m}
+function badge(){const b=$("engine");const map={claude:["Claude","ok"],gemini:["Google Gemini","ok"],free:["المجاني (بطيء)","warn"],none:["غير متصل","bad"]};const[n,c]=map[AI.mode];b.textContent="المحرك: "+n;b.className="engine "+c;
+ $("engNow").textContent=AI.mode==="claude"?"يعمل الآن داخل Claude (أقوى وأسرع خيار)":AI.mode==="gemini"?"يعمل الآن على Google Gemini بمفتاحك":"يعمل الآن على المحرك المجاني بدون مفتاح: حقيقي لكن بطيء (طلب كل 30 ثانية) وأضعف بالعربي"}
+AI.init();
 
 // tabs
-document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",x===t));["check","write","about"].forEach(v=>$("v-"+v).hidden=v!==t.dataset.v)});
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",x===t));["check","write","settings","about"].forEach(v=>$("v-"+v).hidden=v!==t.dataset.v)});
 
 const words=s=>(s.trim().match(/\S+/g)||[]).length;
 const src=$("src");
@@ -195,12 +276,7 @@ src.oninput=()=>{$("count").textContent=words(src.value).toLocaleString("ar")+" 
 
 // ---------- open any file ----------
 const ext=f=>(f.name.split(".").pop()||"").toLowerCase();
-async function ocr(blobs,label){
-if(!sample)throw new Error("قراءة الصور تحتاج فتح التطبيق داخل Claude");
-const lim=await sample.limits().catch(()=>null);const max=lim?.images?.maxCount||1;if(!lim?.images)throw new Error("قراءة الصور غير متاحة هنا");
-let out="";for(let i=0;i<blobs.length;i+=max){$("st").textContent=`جاري قراءة النص من ${label} (${Math.min(i+max,blobs.length)}/${blobs.length})...`;
-const{text}=await sample("استخرج كل النص الموجود في الصور التالية حرفياً وبنفس ترتيبه، بدون أي تعليق أو شرح. إذا لم يوجد نص اكتب: (لا يوجد نص).",{images:blobs.slice(i,i+max),modelTier:"default"});out+=text+"\n\n"}
-return out.trim()}
+const ocr=(blobs,label)=>AI.ocr(blobs,label);
 async function pdfText(f){
 const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let t="";
 for(let p=1;p<=pdf.numPages;p++){$("st").textContent=`قراءة PDF صفحة ${p}/${pdf.numPages}`;const c=await (await pdf.getPage(p)).getTextContent();let line="",last=null;
@@ -238,11 +314,11 @@ src.onpaste=e=>{const im=[...(e.clipboardData?.files||[])].filter(f=>/^image\//.
 $("bLink").onclick=async()=>{let u=$("link").value.trim();if(!/^https?:\/\//i.test(u)){$("st").textContent="اكتب رابطاً يبدأ بـ http";return}
 const gd=u.match(/docs\.google\.com\/document\/d\/([\w-]+)/);if(gd)u=`https://docs.google.com/document/d/${gd[1]}/export?format=txt`;
 $("bLink").disabled=true;$("st").textContent="جاري جلب الصفحة...";
-const tries=[()=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>/<html/i.test(t)?strip(t):t),()=>fetch("https://r.jina.ai/"+u).then(r=>{if(!r.ok)throw 0;return r.text()})];
+const tries=[...(window.ibra?.fetchUrl?[()=>window.ibra.fetchUrl(u).then(t=>/<html/i.test(t)?strip(t):t)]:[]),()=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>/<html/i.test(t)?strip(t):t),()=>fetch("https://r.jina.ai/"+u).then(r=>{if(!r.ok)throw 0;return r.text()})];
 let got="";for(const t of tries){try{got=(await t()).trim();if(got)break}catch(e){}}
 $("bLink").disabled=false;
 if(got){src.value+=(src.value.trim()?"\n\n":"")+got;src.oninput();$("st").textContent="تم جلب النص من الرابط"}
-else $("st").textContent="هذه النافذة لا تسمح بفتح المواقع الخارجية. افتح الرابط، انسخ النص والصقه هنا، أو استخدم نسخة الويندوز."};
+else $("st").textContent="تعذر جلب الرابط (الموقع يمنع القراءة أو لا يوجد إنترنت). افتح الرابط، انسخ النص والصقه هنا."};
 
 // ---------- hidden marks ----------
 const INVIS=/[​-‏‪-‮⁠-⁤⁦-⁩﻿­᠎]/g;
@@ -297,12 +373,12 @@ $("chips").innerHTML=(found||[]).slice(0,14).map(([p,c])=>`<span class="chip">${
 
 function showOut(title,text,hl){$("outCard").hidden=false;$("outTitle").textContent=title;let h=esc(text);(hl||[]).forEach(s=>{const e=esc(s.trim());if(e.length>12)h=h.split(e).join(`<mark>${e}</mark>`)});$("out").innerHTML=h}
 
-const errMsg=e=>({not_granted:"لم تسمح للتطبيق باستخدام Claude.",rate_limited:"وصلت للحد، حاول بعد قليل.",refused:"رُفض الطلب، جرّب نصاً آخر.",prompt_too_large:"النص طويل جداً، قسّمه لأجزاء.",cancelled:"تم الإيقاف."}[e?.code]||"صار خطأ، حاول مرة ثانية.");
+const errMsg=e=>({not_granted:"لم تسمح للتطبيق باستخدام Claude.",rate_limited:"وصلت للحد، حاول بعد قليل.",refused:"رُفض الطلب، جرّب نصاً آخر.",prompt_too_large:"النص طويل جداً، قسّمه لأجزاء.",cancelled:"تم الإيقاف.",bad_key:"مفتاح Gemini غير صالح، راجعه من الإعدادات.",offline:"لا يوجد اتصال بالإنترنت أو المحرك لا يستجيب.",no_vision:"قراءة الصور تحتاج مفتاح Gemini أو تستخدم القارئ المحلي.",invalid_json:"رد المحرك غير مفهوم، جرّب مرة ثانية.",empty_completion:"المحرك رجّع رد فارغ، جرّب مرة ثانية."}[e?.code]||"صار خطأ، حاول مرة ثانية.");
 
 // ---------- check ----------
 $("bCheck").onclick=async()=>{const t=src.value.trim();if(words(t)<20){$("st").textContent="الصق نصاً أطول (20 كلمة على الأقل).";return}
 const L=local(t);const guess=guessLocal(t,L);render(L.score,guess,L.sig,L.found);lastHL=[];
-if(!sample){$("st").textContent="فحص محلي فقط.";return}
+
 $("bCheck").disabled=true;
 try{const parts=chunk(t,14000),res=[];
 for(let i=0;i<parts.length;i++){$("st").textContent=parts.length>1?`جاري التحليل العميق (جزء ${i+1}/${parts.length})...`:"جاري التحليل العميق...";res.push(await analyze(parts[i],L))}
@@ -319,7 +395,7 @@ function chunk(t,size){const ps=t.split(/\n\s*\n/),out=[];let cur="";
 for(let p of ps){while(p.length>size){if(cur){out.push(cur);cur=""}const cut=p.lastIndexOf(".",size)>size*.5?p.lastIndexOf(".",size)+1:size;out.push(p.slice(0,cut));p=p.slice(cut)}
 if((cur+"\n\n"+p).length>size&&cur){out.push(cur);cur=p}else cur=cur?cur+"\n\n"+p:p}
 if(cur.trim())out.push(cur);return out}
-async function analyze(part,L){const r=await sample.json(`أنت خبير كشف نصوص الذكاء الاصطناعي. حلّل النص التالي وقدّر احتمال أنه مكتوب بالذكاء الاصطناعي، وخمّن أي برنامج يشبه أسلوبه (ChatGPT, Gemini, Claude, DeepSeek, Copilot, Grok, Meta AI) أو "كاتب بشري". كن واقعياً ولا تبالغ.
+async function analyze(part,L){const r=await AI.text(`أنت خبير كشف نصوص الذكاء الاصطناعي. حلّل النص التالي وقدّر احتمال أنه مكتوب بالذكاء الاصطناعي، وخمّن أي برنامج يشبه أسلوبه (ChatGPT, Gemini, Claude, DeepSeek, Copilot, Grok, Meta AI) أو "كاتب بشري". كن واقعياً ولا تبالغ.
 أرجع JSON فقط بهذا الشكل:
 {"ai_probability":0-100,"models":[{"name":"ChatGPT","confidence":0-100}],"signals":["سبب قصير بالعربي"],"suspicious_sentences":["جملة منسوخة حرفياً من النص"]}
 - models: من 3 إلى 5، مرتبة تنازلياً.
@@ -328,7 +404,7 @@ async function analyze(part,L){const r=await sample.json(`أنت خبير كشف
 مؤشرات محلية مساعدة: ${L.sig.join(" | ")||"لا يوجد"}
 
 النص:
-"""${part}"""`,{modelTier:"default"});r.w=part.length;return r}
+"""${part}"""`,{json:true});r.w=part.length;return r}
 
 function guessLocal(t,L){const low=t.toLowerCase();let g={ChatGPT:20,Gemini:15,Claude:15,DeepSeek:12,"كاتب بشري":Math.max(5,100-L.score)};
 if(/【|turn\d|utm_source=chatgpt/.test(t))g.ChatGPT+=45;if((t.match(/—/g)||[]).length>2)g.ChatGPT+=12;if(/\*\*/.test(t))g.Gemini+=10,g.ChatGPT+=8;if(/delve|tapestry/.test(low))g.ChatGPT+=10;if(/في الختام|ختاماً/.test(t))g.DeepSeek+=6,g.ChatGPT+=6;
@@ -351,7 +427,7 @@ const RULES=`قواعد الكتابة البشرية:
 // runs a sequence of prompts (one per part), each may see the text written so far; output joins all parts
 async function stream(makePrompts,n,title,stEl){$("bStop").hidden=false;ctl=new AbortController();showOut(title,"...");let done="";
 try{for(let i=0;i<n;i++){stEl.textContent=n>1?`جاري الكتابة (جزء ${i+1}/${n})...`:"جاري الكتابة...";
-const{text,truncated}=await sample(makePrompts(i,done),{signal:ctl.signal,cache:false,onText:({text})=>{$("out").textContent=(done?done+"\n\n":"")+text}});
+const text=await AI.text(makePrompts(i,done),{signal:ctl.signal,onText:({text})=>{$("out").textContent=(done?done+"\n\n":"")+text}});const truncated=false;
 done=(done?done+"\n\n":"")+cleanText(text).t;$("out").textContent=done;if(truncated)stEl.textContent="جزء طويل انقطع، يكمل..."}
 stEl.textContent=`اكتمل: ${words(done).toLocaleString("ar")} كلمة. اضغط «ضعه في خانة النص» ثم «افحص النص» للتأكد.`}
 catch(e){$("out").textContent=done+(e.text?"\n\n"+e.text:"");stEl.textContent=errMsg(e)}finally{$("bStop").hidden=true}}
@@ -380,7 +456,18 @@ async function copy(txt,btn){try{await navigator.clipboard.writeText(txt);const 
 $("bCopy").onclick=e=>copy($("out").textContent,e.target);
 $("bPost").onclick=e=>copy($("post").textContent,e.target);
 $("bUse").onclick=()=>{src.value=$("out").textContent;src.oninput();window.scrollTo({top:0,behavior:"smooth"})};
-$("bSave").onclick=async()=>{if(!downloads){$("st").textContent="الحفظ غير متاح هنا، استخدم النسخ.";return}try{await downloads.save({filename:"IBRA-HUMAN.txt",data:"﻿"+$("out").textContent})}catch(e){$("st").textContent="لم يتم الحفظ."}};
+$("bSave").onclick=async()=>{const data="\uFEFF"+$("out").textContent;
+if(downloads){try{await downloads.save({filename:"IBRA-HUMAN.txt",data})}catch(e){$("st").textContent="لم يتم الحفظ."}return}
+const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"text/plain;charset=utf-8"}));a.download="IBRA-HUMAN.txt";document.body.appendChild(a);a.click();a.remove()};
+
+// ---------- settings ----------
+$("gKey").value=store.get("ibraGeminiKey");
+$("bKey").onclick=async()=>{const k=$("gKey").value.trim();if(!k){$("kst").textContent="الصق المفتاح أولاً.";return}
+$("kst").textContent="جاري الاختبار...";const old={mode:AI.mode,key:AI.key};AI.key=k;AI.model="";if(AI.mode!=="claude")AI.mode="gemini";
+try{if(AI.mode==="claude"){AI.mode="gemini"}const t=await AI.gemini("رد بكلمة واحدة: تمام",{});store.set("ibraGeminiKey",k);if(old.mode==="claude")AI.mode="claude";$("kst").textContent="✓ المفتاح يعمل (النموذج: "+AI.model+"). رد المحرك: "+t.trim().slice(0,40);badge()}
+catch(e){AI.mode=old.mode;AI.key=old.key;AI.model="";$("kst").textContent="✗ "+(e.message||errMsg(e))}};
+$("bKeyDel").onclick=()=>{store.set("ibraGeminiKey","");store.set("ibraGeminiModel","");$("gKey").value="";AI.key="";AI.model="";if(AI.mode!=="claude")AI.mode="free";badge();$("kst").textContent="رجعنا للمحرك المجاني."};
+$("bTest").onclick=async()=>{$("kst").textContent="جاري اختبار المحرك...";const t0=Date.now();try{const t=await AI.text("رد بكلمة واحدة بالعربي: تمام");$("kst").textContent=`✓ المحرك يعمل خلال ${((Date.now()-t0)/1000).toFixed(1)} ث. الرد: ${t.trim().slice(0,40)}`}catch(e){$("kst").textContent="✗ "+errMsg(e)}};
 
 // sample text so the first view works
 src.value=`في عالمنا اليوم، يلعب الذكاء الاصطناعي دوراً محورياً في تعزيز جودة التعليم. علاوة على ذلك، فإنه يساعد الطلاب على فهم المواد بشكل أعمق. تجدر الإشارة إلى أن هذه التقنية — رغم فوائدها — تحمل بعض التحديات. بالإضافة إلى ذلك، يجب على المعلمين التكيف مع هذه التغيرات بشكل مستمر. في الختام، يمكن القول إن الذكاء الاصطناعي يمثل رحلة جديدة نحو مستقبل تعليمي أفضل.`;

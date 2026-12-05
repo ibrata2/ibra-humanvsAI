@@ -1,0 +1,18 @@
+{
+  "name": "ibra-human",
+  "productName": "IBRA HUMAN",
+  "version": "2.0.0",
+  "description": "IBRA HUMAN - كاشف نصوص الذكاء الاصطناعي وتحويلها لأسلوب بشري",
+  "author": "ابراهيم الخزرجي",
+  "main": "app/main.js",
+  "scripts": { "dist": "electron-builder --win nsis --publish never" },
+  "devDependencies": { "electron": "33.2.1", "electron-builder": "25.1.8" },
+  "build": {
+    "appId": "com.ibraprogram.ibrahuman",
+    "productName": "IBRA HUMAN",
+    "files": ["app/**", "index.html", "build/icon.png"],
+    "directories": { "output": "dist" },
+    "win": { "target": "nsis", "icon": "build/icon.png", "artifactName": "IBRA-HUMAN-Setup-${version}.exe" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "IBRA HUMAN", "language": "1025" }
+  }
+}
