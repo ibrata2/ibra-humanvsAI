@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           V=$(tr -d ' \n\r' < VERSION); echo "V=$V" >> "$GITHUB_ENV"
-          npm pkg set version="${V#v}"
+          N="${V#v}"; [[ "$N" =~ ^[0-9]+\.[0-9]+$ ]] && N="$N.0"; npm pkg set version="$N"
       - run: npm install
       - run: npm run dist
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
