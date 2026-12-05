@@ -86,9 +86,14 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding-bottom:24px}
 <h2>النص</h2>
 <textarea id="src" spellcheck="false" placeholder="الصق البحث أو التقرير أو القصة هنا..."></textarea>
 <div class="row">
-<label class="file">📄 فتح ملف (txt / docx)<input type="file" id="file" accept=".txt,.md,.docx,text/plain"></label>
+<label class="file">📂 فتح ملفات: Word · Excel · PDF · PowerPoint · txt · صور<input type="file" id="file" multiple accept=".txt,.md,.csv,.json,.html,.htm,.rtf,.docx,.doc,.xlsx,.xls,.ods,.pdf,.pptx,.odt,image/*,text/*"></label>
 <span class="meta" id="count">0 كلمة</span>
 </div>
+<div class="row">
+<input type="text" id="link" dir="ltr" placeholder="https://... رابط مقال أو صفحة" style="flex:1 1 16em">
+<button class="btn ghost" id="bLink">جلب النص من الرابط</button>
+</div>
+<p class="meta" style="margin:6px 0 0">تقدر تكتب مباشرة، أو تسحب أكثر من ملف مرة وحدة. الصور والـ PDF الممسوح يُقرأ نصها تلقائياً. الطول مفتوح بدون حد.</p>
 <div class="row">
 <button class="btn" id="bCheck">افحص النص</button>
 <button class="btn ghost" id="bClean">إزالة علامات الذكاء</button>
@@ -132,7 +137,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding-bottom:24px}
 <div class="opts">
 <label>النوع<select id="wKind"><option>بحث</option><option>تقرير</option><option>قصة</option><option>مقال</option></select></label>
 <label>الأسلوب<select id="wTone"><option value="فصحى بسيطة وطبيعية">فصحى بسيطة</option><option value="فصحى رسمية أكاديمية">فصحى أكاديمية</option><option value="لهجة عراقية خفيفة">لهجة عراقية خفيفة</option></select></label>
-<label>الطول<select id="wLen"><option value="حوالي 400 كلمة">قصير (400 كلمة)</option><option value="حوالي 800 كلمة" selected>متوسط (800 كلمة)</option><option value="حوالي 1500 كلمة">طويل (1500 كلمة)</option></select></label>
+<label>عدد الكلمات (مفتوح)<input type="number" id="wLen" min="50" step="50" value="800" style="width:100%;font:16px inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:12px;padding:12px"></label>
 </div>
 <textarea id="wNotes" style="min-height:110px;margin-top:10px" placeholder="ملاحظات إضافية (اختياري): المرحلة الدراسية، نقاط لازم تنذكر، أسماء الشخصيات..."></textarea>
 <div class="row"><button class="btn gold" id="bWrite">اكتب الآن</button></div>
@@ -157,7 +162,8 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding-bottom:24px}
 ✅ يزيل العلامات والرموز المخفية اللي تتركها برامج الذكاء
 ✅ يعيد كتابة النص بأسلوب بشري طبيعي بالفصحى أو العراقي
 ✅ يكتب لك بحث أو تقرير أو قصة جديدة من موضوع بس
-✅ يفتح ملفات txt و Word ويحفظ النتيجة
+✅ يقرأ Word و Excel و PDF و PowerPoint و txt والصور والروابط
+✅ بدون حد لعدد الكلمات أو الحروف
 
 برمجة وتطوير ابراهيم الخزرجي
 🌐 https://ibraprogram.netlify.app/
@@ -170,6 +176,10 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding-bottom:24px}
 <footer dir="rtl">IBRA HUMAN · برمجة وتطوير ابراهيم الخزرجي</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -181,14 +191,58 @@ document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{document.querySelect
 
 const words=s=>(s.trim().match(/\S+/g)||[]).length;
 const src=$("src");
-src.oninput=()=>{$("count").textContent=words(src.value)+" كلمة"};
+src.oninput=()=>{$("count").textContent=words(src.value).toLocaleString("ar")+" كلمة · "+src.value.length.toLocaleString("ar")+" حرف"};
 
-// file open (txt / docx) + drag & drop
-async function loadFile(f){if(!f)return;try{if(/\.docx$/i.test(f.name)){const r=await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()});src.value=r.value}else src.value=await f.text();src.oninput();$("st").textContent="تم فتح: "+f.name}catch(e){$("st").textContent="تعذر فتح الملف"}}
-$("file").onchange=e=>loadFile(e.target.files[0]);
+// ---------- open any file ----------
+const ext=f=>(f.name.split(".").pop()||"").toLowerCase();
+async function ocr(blobs,label){
+if(!sample)throw new Error("قراءة الصور تحتاج فتح التطبيق داخل Claude");
+const lim=await sample.limits().catch(()=>null);const max=lim?.images?.maxCount||1;if(!lim?.images)throw new Error("قراءة الصور غير متاحة هنا");
+let out="";for(let i=0;i<blobs.length;i+=max){$("st").textContent=`جاري قراءة النص من ${label} (${Math.min(i+max,blobs.length)}/${blobs.length})...`;
+const{text}=await sample("استخرج كل النص الموجود في الصور التالية حرفياً وبنفس ترتيبه، بدون أي تعليق أو شرح. إذا لم يوجد نص اكتب: (لا يوجد نص).",{images:blobs.slice(i,i+max),modelTier:"default"});out+=text+"\n\n"}
+return out.trim()}
+async function pdfText(f){
+const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let t="";
+for(let p=1;p<=pdf.numPages;p++){$("st").textContent=`قراءة PDF صفحة ${p}/${pdf.numPages}`;const c=await (await pdf.getPage(p)).getTextContent();let line="",last=null;
+c.items.forEach(it=>{const y=Math.round(it.transform[5]);if(last!==null&&Math.abs(y-last)>3){t+=line.trim()+"\n";line=""}line+=it.str+" ";last=y});t+=line.trim()+"\n\n"}
+if(words(t)>=pdf.numPages*5)return t.trim();
+// scanned PDF: render pages and read them as images
+const imgs=[];for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p),vp=pg.getViewport({scale:1.6}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;imgs.push(await new Promise(r=>cv.toBlob(r,"image/jpeg",.85)))}
+return ocr(imgs,"صفحات الـ PDF")}
+async function pptxText(f){const z=await JSZip.loadAsync(await f.arrayBuffer());const sl=Object.keys(z.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a,b)=>parseInt(a.match(/\d+/))-parseInt(b.match(/\d+/)));
+let t="";for(const n of sl){const x=await z.file(n).async("string");t+=(x.match(/<a:t>([^<]*)<\/a:t>/g)||[]).map(s=>s.replace(/<\/?a:t>/g,"")).join(" ")+"\n\n"}return t.trim()}
+async function odtText(f){const z=await JSZip.loadAsync(await f.arrayBuffer());const x=await z.file("content.xml").async("string");return x.replace(/<\/text:p>/g,"\n").replace(/<[^>]+>/g,"").trim()}
+function sheetText(buf){const wb=XLSX.read(buf,{type:"array"});return wb.SheetNames.map(n=>"【"+n+"】\n"+XLSX.utils.sheet_to_csv(wb.Sheets[n],{FS:" | ",blankrows:false})).join("\n\n").replace(/【|】/g,"")}
+const strip=h=>{const d=new DOMParser().parseFromString(h,"text/html");d.querySelectorAll("script,style,nav,footer,noscript").forEach(e=>e.remove());return(d.body?.innerText||d.body?.textContent||"").replace(/\n{3,}/g,"\n\n").trim()};
+async function readOne(f){const e=ext(f);
+if(e==="docx")return(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value;
+if(["xlsx","xls","ods","csv"].includes(e))return sheetText(new Uint8Array(await f.arrayBuffer()));
+if(e==="pdf")return pdfText(f);
+if(e==="pptx")return pptxText(f);
+if(e==="odt")return odtText(f);
+if(/^image\//.test(f.type))return ocr([f],"الصورة");
+if(e==="doc")throw new Error("ملف .doc القديم: احفظه من Word بصيغة .docx");
+if(["html","htm"].includes(e))return strip(await f.text());
+if(e==="rtf")return(await f.text()).replace(/\\par[d]?/g,"\n").replace(/\{\\[^{}]*\}|\\[a-z]+-?\d* ?|[{}]/g,"").trim();
+return f.text()}
+async function loadFiles(list){const fs=[...(list||[])];if(!fs.length)return;let ok=0,bad=[];
+for(const f of fs){try{$("st").textContent="جاري فتح: "+f.name;const t=(await readOne(f)||"").trim();if(t){src.value+=(src.value.trim()?"\n\n":"")+(fs.length>1?"— "+f.name+" —\n":"")+t;ok++}else bad.push(f.name)}catch(e){bad.push(f.name+" ("+(e.message||"خطأ")+")")}}
+src.oninput();$("st").textContent=`تم فتح ${ok} ملف`+(bad.length?` · تعذر: ${bad.join("، ")}`:"")}
+$("file").onchange=e=>{loadFiles(e.target.files);e.target.value=""};
 src.ondragover=e=>{e.preventDefault();src.classList.add("drop")};
 src.ondragleave=()=>src.classList.remove("drop");
-src.ondrop=e=>{e.preventDefault();src.classList.remove("drop");loadFile(e.dataTransfer.files[0])};
+src.ondrop=e=>{e.preventDefault();src.classList.remove("drop");if(e.dataTransfer.files.length)loadFiles(e.dataTransfer.files);else{const u=e.dataTransfer.getData("text/uri-list");if(u){$("link").value=u;$("bLink").click()}}};
+src.onpaste=e=>{const im=[...(e.clipboardData?.files||[])].filter(f=>/^image\//.test(f.type));if(im.length){e.preventDefault();loadFiles(im)}};
+
+// ---------- links ----------
+$("bLink").onclick=async()=>{let u=$("link").value.trim();if(!/^https?:\/\//i.test(u)){$("st").textContent="اكتب رابطاً يبدأ بـ http";return}
+const gd=u.match(/docs\.google\.com\/document\/d\/([\w-]+)/);if(gd)u=`https://docs.google.com/document/d/${gd[1]}/export?format=txt`;
+$("bLink").disabled=true;$("st").textContent="جاري جلب الصفحة...";
+const tries=[()=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>/<html/i.test(t)?strip(t):t),()=>fetch("https://r.jina.ai/"+u).then(r=>{if(!r.ok)throw 0;return r.text()})];
+let got="";for(const t of tries){try{got=(await t()).trim();if(got)break}catch(e){}}
+$("bLink").disabled=false;
+if(got){src.value+=(src.value.trim()?"\n\n":"")+got;src.oninput();$("st").textContent="تم جلب النص من الرابط"}
+else $("st").textContent="هذه النافذة لا تسمح بفتح المواقع الخارجية. افتح الرابط، انسخ النص والصقه هنا، أو استخدم نسخة الويندوز."};
 
 // ---------- hidden marks ----------
 const INVIS=/[​-‏‪-‮⁠-⁤⁦-⁩﻿­᠎]/g;
@@ -249,8 +303,23 @@ const errMsg=e=>({not_granted:"لم تسمح للتطبيق باستخدام Cla
 $("bCheck").onclick=async()=>{const t=src.value.trim();if(words(t)<20){$("st").textContent="الصق نصاً أطول (20 كلمة على الأقل).";return}
 const L=local(t);const guess=guessLocal(t,L);render(L.score,guess,L.sig,L.found);lastHL=[];
 if(!sample){$("st").textContent="فحص محلي فقط.";return}
-$("bCheck").disabled=true;$("st").textContent="جاري التحليل العميق...";
-try{const r=await sample.json(`أنت خبير كشف نصوص الذكاء الاصطناعي. حلّل النص التالي وقدّر احتمال أنه مكتوب بالذكاء الاصطناعي، وخمّن أي برنامج يشبه أسلوبه (ChatGPT, Gemini, Claude, DeepSeek, Copilot, Grok, Meta AI) أو "كاتب بشري". كن واقعياً ولا تبالغ.
+$("bCheck").disabled=true;
+try{const parts=chunk(t,14000),res=[];
+for(let i=0;i<parts.length;i++){$("st").textContent=parts.length>1?`جاري التحليل العميق (جزء ${i+1}/${parts.length})...`:"جاري التحليل العميق...";res.push(await analyze(parts[i],L))}
+const wsum=res.reduce((a,r)=>a+r.w,0),ai=res.reduce((a,r)=>a+(+r.ai_probability||0)*r.w,0)/wsum;
+const mm={};res.forEach(r=>(r.models||[]).forEach(m=>{mm[m.name]=(mm[m.name]||0)+(+m.confidence||0)*r.w/wsum}));
+const models=Object.entries(mm).map(([name,confidence])=>({name,confidence})).sort((a,b)=>b.confidence-a.confidence);
+const sigs=[...new Set(res.flatMap(r=>r.signals||[]))].slice(0,8);
+const p=Math.round(Math.max(0,Math.min(100,ai*.75+L.score*.25)));
+render(p,models,[...sigs,...L.sig],L.found);lastHL=res.flatMap(r=>r.suspicious_sentences||[]);
+showOut("الجمل المشبوهة معلّمة بالأصفر",t,lastHL);$("st").textContent="اكتمل الفحص."}
+catch(e){$("st").textContent=errMsg(e)+" (معروض الفحص المحلي)"}finally{$("bCheck").disabled=false}};
+
+function chunk(t,size){const ps=t.split(/\n\s*\n/),out=[];let cur="";
+for(let p of ps){while(p.length>size){if(cur){out.push(cur);cur=""}const cut=p.lastIndexOf(".",size)>size*.5?p.lastIndexOf(".",size)+1:size;out.push(p.slice(0,cut));p=p.slice(cut)}
+if((cur+"\n\n"+p).length>size&&cur){out.push(cur);cur=p}else cur=cur?cur+"\n\n"+p:p}
+if(cur.trim())out.push(cur);return out}
+async function analyze(part,L){const r=await sample.json(`أنت خبير كشف نصوص الذكاء الاصطناعي. حلّل النص التالي وقدّر احتمال أنه مكتوب بالذكاء الاصطناعي، وخمّن أي برنامج يشبه أسلوبه (ChatGPT, Gemini, Claude, DeepSeek, Copilot, Grok, Meta AI) أو "كاتب بشري". كن واقعياً ولا تبالغ.
 أرجع JSON فقط بهذا الشكل:
 {"ai_probability":0-100,"models":[{"name":"ChatGPT","confidence":0-100}],"signals":["سبب قصير بالعربي"],"suspicious_sentences":["جملة منسوخة حرفياً من النص"]}
 - models: من 3 إلى 5، مرتبة تنازلياً.
@@ -259,11 +328,7 @@ try{const r=await sample.json(`أنت خبير كشف نصوص الذكاء ال
 مؤشرات محلية مساعدة: ${L.sig.join(" | ")||"لا يوجد"}
 
 النص:
-"""${t.slice(0,30000)}"""`,{modelTier:"default"});
-const p=Math.round(Math.max(0,Math.min(100,(+r.ai_probability||0)*.75+L.score*.25)));
-render(p,r.models,[...(r.signals||[]),...L.sig],L.found);lastHL=r.suspicious_sentences||[];
-showOut("الجمل المشبوهة معلّمة بالأصفر",t,lastHL);$("st").textContent="اكتمل الفحص."}
-catch(e){$("st").textContent=errMsg(e)+" (معروض الفحص المحلي)"}finally{$("bCheck").disabled=false}};
+"""${part}"""`,{modelTier:"default"});r.w=part.length;return r}
 
 function guessLocal(t,L){const low=t.toLowerCase();let g={ChatGPT:20,Gemini:15,Claude:15,DeepSeek:12,"كاتب بشري":Math.max(5,100-L.score)};
 if(/【|turn\d|utm_source=chatgpt/.test(t))g.ChatGPT+=45;if((t.match(/—/g)||[]).length>2)g.ChatGPT+=12;if(/\*\*/.test(t))g.Gemini+=10,g.ChatGPT+=8;if(/delve|tapestry/.test(low))g.ChatGPT+=10;if(/في الختام|ختاماً/.test(t))g.DeepSeek+=6,g.ChatGPT+=6;
@@ -283,23 +348,32 @@ const RULES=`قواعد الكتابة البشرية:
 - اكتب كأن شخصاً عراقياً متعلماً كتبها بيده، بنبرة إنسانية، مع بعض الرأي الشخصي حيث يناسب.
 - لا تخترع أرقاماً أو مصادر أو أسماء غير موجودة.
 - أعد النص فقط بدون أي شرح قبله أو بعده.`;
-async function stream(prompt,title,stEl){$("bStop").hidden=false;ctl=new AbortController();showOut(title,"...");stEl.textContent="جاري الكتابة...";
-try{const{truncated}=await sample(prompt,{signal:ctl.signal,cache:false,onText:({text})=>{$("out").textContent=text}});
-const fin=cleanText($("out").textContent).t;$("out").textContent=fin;stEl.textContent=truncated?"انقطع النص لطوله، جرّب طولاً أقصر.":"اكتمل. اضغط «افحص النص» بعد وضعه بالخانة للتأكد."}
-catch(e){if(e.text)$("out").textContent=e.text;stEl.textContent=errMsg(e)}finally{$("bStop").hidden=true}}
+// runs a sequence of prompts (one per part), each may see the text written so far; output joins all parts
+async function stream(makePrompts,n,title,stEl){$("bStop").hidden=false;ctl=new AbortController();showOut(title,"...");let done="";
+try{for(let i=0;i<n;i++){stEl.textContent=n>1?`جاري الكتابة (جزء ${i+1}/${n})...`:"جاري الكتابة...";
+const{text,truncated}=await sample(makePrompts(i,done),{signal:ctl.signal,cache:false,onText:({text})=>{$("out").textContent=(done?done+"\n\n":"")+text}});
+done=(done?done+"\n\n":"")+cleanText(text).t;$("out").textContent=done;if(truncated)stEl.textContent="جزء طويل انقطع، يكمل..."}
+stEl.textContent=`اكتمل: ${words(done).toLocaleString("ar")} كلمة. اضغط «ضعه في خانة النص» ثم «افحص النص» للتأكد.`}
+catch(e){$("out").textContent=done+(e.text?"\n\n"+e.text:"");stEl.textContent=errMsg(e)}finally{$("bStop").hidden=true}}
 $("bStop").onclick=()=>ctl?.abort();
 $("bHuman").onclick=()=>{const t=cleanText(src.value).t;if(words(t)<10){$("st").textContent="الصق النص أولاً.";return}
-stream(`أعد كتابة هذا ${$("kind").value} بأسلوب بشري طبيعي، ${$("tone").value}، ${$("len").value}. حافظ على كل المعلومات والأفكار والأسماء.
+const parts=chunk(t,9000);
+stream((i,prev)=>`أعد كتابة ${parts.length>1?`الجزء ${i+1} من ${parts.length} من `:""}هذا ${$("kind").value} بأسلوب بشري طبيعي، ${$("tone").value}، ${$("len").value}. حافظ على كل المعلومات والأفكار والأسماء.
+${prev?`آخر ما كُتب من الأجزاء السابقة (للاستمرار بنفس الأسلوب، لا تكرره):\n"""${prev.slice(-1200)}"""\n`:""}
 ${RULES}
 
 النص:
-"""${t.slice(0,30000)}"""`,"النص بأسلوب بشري",$("st"))};
+"""${parts[i]}"""`,parts.length,"النص بأسلوب بشري",$("st"))};
 $("bWrite").onclick=()=>{const tp=$("topic").value.trim();if(!tp){$("wst").textContent="اكتب الموضوع أولاً.";return}
-document.querySelector('.tab[data-v=check]').click();
-stream(`اكتب ${$("wKind").value} عن: ${tp}. الأسلوب: ${$("wTone").value}. الطول: ${$("wLen").value}.
+const total=Math.max(50,+$("wLen").value||800),n=Math.ceil(total/1500),per=Math.round(total/n);
+const base=`الموضوع: ${tp}. النوع: ${$("wKind").value}. الأسلوب: ${$("wTone").value}. الطول الكلي: حوالي ${total} كلمة.
 ${$("wNotes").value.trim()?"ملاحظات: "+$("wNotes").value.trim():""}
 ${$("wKind").value==="قصة"?"اجعلها قصة بحوار وشخصيات وتفاصيل حسية ونهاية غير متوقعة قليلاً.":"قسّمه لفقرات واضحة، ويمكن وضع عنوان بسيط في سطر لوحده لكل قسم بدون رموز."}
-${RULES}`,"النص الجديد",$("st"))};
+${RULES}`;
+document.querySelector('.tab[data-v=check]').click();
+stream((i,prev)=>n===1?`اكتب ${$("wKind").value} كاملاً.\n${base}`:`${base}
+نكتب النص على ${n} أجزاء. اكتب الآن الجزء ${i+1} فقط، حوالي ${per} كلمة.${i===0?" ابدأ من البداية ولا تنهِ النص.":i===n-1?" هذا الجزء الأخير: أكمل وأنهِ النص بشكل طبيعي.":" أكمل من حيث توقف النص ولا تنهِه."}
+${prev?`آخر ما كُتب:\n"""${prev.slice(-2500)}"""`:""}`,n,"النص الجديد",$("st"))};
 
 // ---------- output actions ----------
 async function copy(txt,btn){try{await navigator.clipboard.writeText(txt);const o=btn.textContent;btn.textContent="تم النسخ ✓";setTimeout(()=>btn.textContent=o,1500)}catch(e){btn.textContent="انسخ يدوياً"}}
