@@ -1,0 +1,27 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build zip
+        run: |
+          V="${GITHUB_REF_NAME}"
+          mkdir -p IBRA-HUMAN
+          cp index.html "IBRA-HUMAN/IBRA HUMAN.html"
+          cp release/welcome.txt "IBRA-HUMAN/اهلا وسهلا - معلومات المطور.txt"
+          cp release/install.txt "IBRA-HUMAN/طريقة التشغيل.txt"
+          zip -r "IBRA-HUMAN-${V}.zip" IBRA-HUMAN
+          cp index.html "IBRA-HUMAN.html"
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: IBRA HUMAN ${{ github.ref_name }}
+          body_path: telegram-post.txt
+          files: |
+            IBRA-HUMAN-${{ github.ref_name }}.zip
+            IBRA-HUMAN.html
