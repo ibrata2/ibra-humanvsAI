@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IBRA HUMAN</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool, confident
+   IDEA a forensic lab bench: specimen text on the left, instrument reading on the right
+   PICTURE a large gauge dial for the AI score + the text itself with suspect lines marked
+   COLOUR deep navy ground, violet working colour, gold accent (IBRAPROGRAM brand)
+   TYPE Reem Kufi display + IBM Plex Sans Arabic text
+   LAYOUT laptop: editor 55% | instrument 45%; phone: title, dial, editor, results */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5fb,#0b0e22);--panel:light-dark(#ffffff,#141836);--edge:light-dark(#dcd8ee,#262b55);--ink:light-dark(#141533,#ecebff);--mute:light-dark(#5b5a7a,#a3a2c8);--vio:light-dark(#5a3fe0,#8f78ff);--gold:light-dark(#9a7414,#d4af37);--red:light-dark(#c8322b,#ff6b5e);--grn:light-dark(#18885a,#3fd18f);--mark:light-dark(#ffe8a3,#4a3a0c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(18px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin-inline:auto}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;padding-bottom:6px}
+h1{font:700 clamp(30px,5vw,46px)/1.05 "Reem Kufi",sans-serif;margin:0;letter-spacing:-.01em}
+h1 b{color:var(--gold);font-weight:700}
+.sub{color:var(--mute);margin:6px 0 0;max-width:60ch}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--edge);background:var(--panel);color:var(--ink);font:500 15px inherit;font-family:inherit;padding:9px 14px;border-radius:10px;cursor:pointer}
+.tab[aria-pressed=true]{background:var(--vio);border-color:var(--vio);color:#fff}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;margin-top:16px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}#inst{order:-1}}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:16px}
+.card h2{font:700 19px/1.3 "Reem Kufi",sans-serif;margin:0 0 10px}
+textarea,input[type=text],select{width:100%;font:16px/1.7 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:12px;padding:12px}
+textarea{min-height:300px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.btn{border:0;border-radius:12px;padding:11px 16px;font:700 15px inherit;font-family:inherit;cursor:pointer;min-height:44px;background:var(--vio);color:#fff}
+.btn.gold{background:var(--gold);color:#16130a}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--edge)}
+.btn:disabled{opacity:.5;cursor:wait}
+.btn:focus-visible,.tab:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.meta{color:var(--mute);font-size:14px}
+label.file{display:inline-flex;align-items:center;gap:6px;border:1px dashed var(--edge);border-radius:12px;padding:10px 14px;cursor:pointer;font-size:15px}
+label.file input{display:none}
+.drop{outline:2px dashed var(--vio);outline-offset:4px}
+.dial{position:relative;height:210px}
+.dial svg{position:absolute;inset:0;width:100%;height:100%}
+.verdict{text-align:center;font:700 20px/1.3 "Reem Kufi",sans-serif;margin:4px 0 2px}
+.models{display:grid;gap:8px;margin-top:12px}
+.m{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:8px;align-items:center;font-size:15px}
+.bar{height:12px;background:color-mix(in srgb,var(--edge) 70%,transparent);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--vio);border-radius:6px}
+.m:first-child .bar i{background:var(--gold)}
+.m span:last-child{text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+ul.sig{margin:10px 0 0;padding:0 18px 0 0}
+ul.sig li{margin:4px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:13px;border:1px solid var(--edge);border-radius:999px;padding:3px 10px;background:var(--bg)}
+.chip b{color:var(--gold)}
+.view{white-space:pre-wrap;line-height:1.9;max-height:420px;overflow:auto;border:1px solid var(--edge);border-radius:12px;padding:12px;background:var(--bg)}
+mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 2px}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.status{font-size:14px;color:var(--vio);min-height:1.4em;margin-top:6px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:8px;margin-top:10px}
+.opts label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+#about{margin-top:18px}
+#about a{color:var(--vio);font-weight:700}
+.links{display:flex;flex-wrap:wrap;gap:14px;margin-top:6px}
+pre.post{white-space:pre-wrap;background:var(--bg);border:1px solid var(--edge);border-radius:12px;padding:12px;font:15px/1.8 inherit;font-family:inherit}
+footer{color:var(--mute);font-size:13px;text-align:center;padding-bottom:24px}
+</style>
+</head><body>
+
+<div class="band" dir="rtl">
+<header>
+<div>
+<h1>IBRA <b>HUMAN</b></h1>
+<p class="sub">افحص أي بحث أو تقرير أو قصة: هل كتبه الذكاء الاصطناعي، وأي برنامج يشبه، نظّف علاماته المخفية، وأعد كتابته بأسلوب بشري طبيعي.</p>
+</div>
+<nav>
+<button class="tab" aria-pressed="true" data-v="check">فحص وتنظيف</button>
+<button class="tab" aria-pressed="false" data-v="write">كتابة جديدة</button>
+<button class="tab" aria-pressed="false" data-v="about">حول</button>
+</nav>
+</header>
+
+<section id="v-check">
+<div class="grid">
+<div class="card">
+<h2>النص</h2>
+<textarea id="src" spellcheck="false" placeholder="الصق البحث أو التقرير أو القصة هنا..."></textarea>
+<div class="row">
+<label class="file">📄 فتح ملف (txt / docx)<input type="file" id="file" accept=".txt,.md,.docx,text/plain"></label>
+<span class="meta" id="count">0 كلمة</span>
+</div>
+<div class="row">
+<button class="btn" id="bCheck">افحص النص</button>
+<button class="btn ghost" id="bClean">إزالة علامات الذكاء</button>
+<button class="btn gold" id="bHuman">أعد كتابته بأسلوب بشري</button>
+</div>
+<div class="opts">
+<label>نوع النص<select id="kind"><option value="بحث">بحث</option><option value="تقرير">تقرير</option><option value="قصة">قصة</option><option value="مقال">مقال</option></select></label>
+<label>الأسلوب<select id="tone"><option value="فصحى بسيطة وطبيعية">فصحى بسيطة</option><option value="فصحى رسمية أكاديمية">فصحى أكاديمية</option><option value="لهجة عراقية خفيفة">لهجة عراقية خفيفة</option></select></label>
+<label>الطول<select id="len"><option value="نفس طول النص تقريباً">نفس الطول</option><option value="أقصر بقليل">أقصر</option><option value="أطول بقليل مع تفاصيل">أطول</option></select></label>
+</div>
+<div class="status" id="st"></div>
+</div>
+
+<div class="card" id="inst">
+<h2>نتيجة الفحص</h2>
+<div class="dial" id="dial"></div>
+<div class="verdict" id="verdict">الصق نصاً واضغط «افحص النص»</div>
+<div class="models" id="models"></div>
+<ul class="sig" id="sigs"></ul>
+<div class="chips" id="chips"></div>
+<p class="note">النتيجة تقدير مبني على أسلوب الكتابة، وليست دليلاً قاطعاً. تخمين البرنامج يعتمد على بصمات أسلوب كل نموذج.</p>
+</div>
+</div>
+
+<div class="card" style="margin-top:18px" id="outCard" hidden>
+<h2 id="outTitle">النتيجة</h2>
+<div class="view" id="out"></div>
+<div class="row">
+<button class="btn" id="bCopy">نسخ</button>
+<button class="btn ghost" id="bSave">حفظ كملف txt</button>
+<button class="btn ghost" id="bUse">ضعه في خانة النص</button>
+<button class="btn ghost" id="bStop" hidden>إيقاف</button>
+</div>
+</div>
+</section>
+
+<section id="v-write" hidden>
+<div class="card" style="margin-top:16px">
+<h2>اكتب بحثاً أو تقريراً أو قصة بأسلوب بشري</h2>
+<input type="text" id="topic" placeholder="الموضوع، مثال: أثر الهاتف المحمول على طلاب الإعدادية">
+<div class="opts">
+<label>النوع<select id="wKind"><option>بحث</option><option>تقرير</option><option>قصة</option><option>مقال</option></select></label>
+<label>الأسلوب<select id="wTone"><option value="فصحى بسيطة وطبيعية">فصحى بسيطة</option><option value="فصحى رسمية أكاديمية">فصحى أكاديمية</option><option value="لهجة عراقية خفيفة">لهجة عراقية خفيفة</option></select></label>
+<label>الطول<select id="wLen"><option value="حوالي 400 كلمة">قصير (400 كلمة)</option><option value="حوالي 800 كلمة" selected>متوسط (800 كلمة)</option><option value="حوالي 1500 كلمة">طويل (1500 كلمة)</option></select></label>
+</div>
+<textarea id="wNotes" style="min-height:110px;margin-top:10px" placeholder="ملاحظات إضافية (اختياري): المرحلة الدراسية، نقاط لازم تنذكر، أسماء الشخصيات..."></textarea>
+<div class="row"><button class="btn gold" id="bWrite">اكتب الآن</button></div>
+<div class="status" id="wst"></div>
+</div>
+</section>
+
+<section id="v-about" hidden>
+<div class="card" id="about">
+<h2>حول IBRA HUMAN</h2>
+<p>برمجة وتطوير ابراهيم الخزرجي</p>
+<div class="links">
+<a href="https://ibraprogram.netlify.app/">موقع التطبيقات</a>
+<a href="https://t.me/ibraprogram">تليكرام</a>
+<a href="https://www.tiktok.com/@ibraprogram">تيك توك ibraprogram</a>
+</div>
+<h2 style="margin-top:18px">منشور تليكرام جاهز</h2>
+<pre class="post" id="post">🧠 IBRA HUMAN — كاشف ومحوّل نصوص الذكاء الاصطناعي
+
+✅ يفحص أي بحث أو تقرير أو قصة ويعطيك نسبة كتابته بالذكاء الاصطناعي
+✅ يخمّن البرنامج المستخدم (ChatGPT، Gemini، Claude، DeepSeek...)
+✅ يزيل العلامات والرموز المخفية اللي تتركها برامج الذكاء
+✅ يعيد كتابة النص بأسلوب بشري طبيعي بالفصحى أو العراقي
+✅ يكتب لك بحث أو تقرير أو قصة جديدة من موضوع بس
+✅ يفتح ملفات txt و Word ويحفظ النتيجة
+
+برمجة وتطوير ابراهيم الخزرجي
+🌐 https://ibraprogram.netlify.app/
+📢 https://t.me/ibraprogram
+🎵 تيك توك: ibraprogram</pre>
+<div class="row"><button class="btn" id="bPost">نسخ المنشور</button></div>
+</div>
+</section>
+</div>
+<footer dir="rtl">IBRA HUMAN · برمجة وتطوير ابراهيم الخزرجي</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+let sample=null,downloads=null,ctl=null,lastHL=[];
+(async()=>{try{sample=await window.claude?.use("sample");downloads=await window.claude?.use("downloads")}catch(e){}if(!sample){$("bHuman").disabled=true;$("bWrite").disabled=true;$("st").textContent="إعادة الكتابة تحتاج فتح التطبيق داخل Claude. الفحص المحلي والتنظيف يعملان."}})();
+
+// tabs
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",x===t));["check","write","about"].forEach(v=>$("v-"+v).hidden=v!==t.dataset.v)});
+
+const words=s=>(s.trim().match(/\S+/g)||[]).length;
+const src=$("src");
+src.oninput=()=>{$("count").textContent=words(src.value)+" كلمة"};
+
+// file open (txt / docx) + drag & drop
+async function loadFile(f){if(!f)return;try{if(/\.docx$/i.test(f.name)){const r=await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()});src.value=r.value}else src.value=await f.text();src.oninput();$("st").textContent="تم فتح: "+f.name}catch(e){$("st").textContent="تعذر فتح الملف"}}
+$("file").onchange=e=>loadFile(e.target.files[0]);
+src.ondragover=e=>{e.preventDefault();src.classList.add("drop")};
+src.ondragleave=()=>src.classList.remove("drop");
+src.ondrop=e=>{e.preventDefault();src.classList.remove("drop");loadFile(e.dataTransfer.files[0])};
+
+// ---------- hidden marks ----------
+const INVIS=/[​-‏‪-‮⁠-⁤⁦-⁩﻿­᠎]/g;
+const ODDSP=/[  -   　]/g;
+const CITE=/【[^】]*】|\[?\bturn\d+(search|news|view)\d+\]?|cite[^\s]*turn\d+\w*/gi;
+const UTM=/[?&]utm_source=(chatgpt\.com|openai|perplexity|copilot)[^\s)]*/gi;
+function cleanText(t){
+let n={invis:(t.match(INVIS)||[]).length,space:(t.match(ODDSP)||[]).length,cite:(t.match(CITE)||[]).length,utm:(t.match(UTM)||[]).length,md:0,dash:(t.match(/—/g)||[]).length};
+t=t.replace(INVIS,"").replace(ODDSP," ").replace(CITE,"").replace(UTM,"");
+const before=t;
+t=t.replace(/\*\*(.+?)\*\*/g,"$1").replace(/__(.+?)__/g,"$1").replace(/^#{1,6}\s+/gm,"").replace(/^\s*[-*•]\s+/gm,"").replace(/^>\s?/gm,"").replace(/`([^`]+)`/g,"$1");
+if(t!==before)n.md=1;
+t=t.replace(/\s*—\s*/g,"، ").replace(/[ \t]{2,}/g," ").replace(/\n{3,}/g,"\n\n").trim();
+return{t,n};}
+
+// ---------- local stylometry ----------
+const PH=["في الختام","ختاماً","وفي الختام","من المهم أن","من الجدير بالذكر","تجدر الإشارة","بالإضافة إلى ذلك","علاوة على ذلك","فضلاً عن ذلك","في عالمنا اليوم","في عصرنا الحالي","يلعب دوراً","يلعب دورًا","دوراً محورياً","بشكل كبير","لا شك أن","مما لا شك فيه","يمكن القول","على سبيل المثال","في هذا السياق","من ناحية أخرى","بشكل عام","تعزيز","رحلة","as an ai","delve","furthermore","moreover","in conclusion","it's important to note","it is important to note","tapestry","in today's","plays a crucial role","navigate the","landscape","overall,","additionally"];
+function local(t){
+const low=t.toLowerCase(),sig=[],found=[];let score=0;
+PH.forEach(p=>{const c=low.split(p).length-1;if(c){found.push([p,c]);score+=c*4}});
+const sent=t.split(/(?<=[.!؟?\n])\s+/).map(s=>s.trim()).filter(s=>words(s)>2);
+const L=sent.map(words),avg=L.reduce((a,b)=>a+b,0)/(L.length||1),sd=Math.sqrt(L.reduce((a,b)=>a+(b-avg)**2,0)/(L.length||1)),cv=avg?sd/avg:0;
+if(L.length>=5&&cv<.35){score+=22;sig.push("الجمل متقاربة الطول بشكل منتظم (الكتابة البشرية تتفاوت أكثر)")}
+else if(L.length>=5&&cv>.6){score-=12;sig.push("تفاوت طبيعي في طول الجمل")}
+const inv=(t.match(INVIS)||[]).length;if(inv){score+=25;sig.push("رموز مخفية غير مرئية: "+inv)}
+const ci=(t.match(CITE)||[]).length+(t.match(UTM)||[]).length;if(ci){score+=30;sig.push("آثار روابط أو اقتباسات من ChatGPT/بحث ذكي: "+ci)}
+const md=(t.match(/\*\*|^#{1,6}\s|^\s*[-*•]\s/gm)||[]).length;if(md>2){score+=10;sig.push("تنسيق ماركداون (نجوم/عناوين/نقاط) منسوخ من شات")}
+const dash=(t.match(/—/g)||[]).length;if(dash>1){score+=Math.min(15,dash*3);sig.push("استخدام كثير للشرطة الطويلة —: "+dash)}
+const parL=t.split(/\n\s*\n/).filter(p=>p.trim()).map(words);if(parL.length>=4){const pa=parL.reduce((a,b)=>a+b,0)/parL.length;const pd=Math.sqrt(parL.reduce((a,b)=>a+(b-pa)**2,0)/parL.length);if(pd/pa<.3){score+=8;sig.push("الفقرات بنفس الحجم تقريباً")}}
+if(found.length)sig.push("عبارات قالبية شائعة في نصوص الذكاء: "+found.length);
+const per100=t?score*100/Math.max(80,words(t)):0;
+return{score:Math.max(3,Math.min(97,Math.round(per100*1.6+10))),sig,found,sent};}
+
+// ---------- dial ----------
+function dial(p){const s=$("dial"),W=s.clientWidth,H=s.clientHeight,cx=W/2,r=Math.min(W/2-20,H-40),cy=H-26;
+const pt=a=>[cx+r*Math.cos(Math.PI*(1-a)),cy-r*Math.sin(Math.PI*(1-a))];
+const arc=(a,b,c)=>{const[x1,y1]=pt(a),[x2,y2]=pt(b);return`<path d="M${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}" stroke="${c}" stroke-width="18" fill="none" stroke-linecap="round"/>`};
+let ticks="";for(let i=0;i<=10;i++){const a=i/10,[x1,y1]=[cx+(r-16)*Math.cos(Math.PI*(1-a)),cy-(r-16)*Math.sin(Math.PI*(1-a))],[x2,y2]=[cx+(r-26)*Math.cos(Math.PI*(1-a)),cy-(r-26)*Math.sin(Math.PI*(1-a))];ticks+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--mute)" stroke-width="2"/>`}
+const v=p==null?0:p/100,[nx,ny]=[cx+(r-34)*Math.cos(Math.PI*(1-v)),cy-(r-34)*Math.sin(Math.PI*(1-v))];
+s.innerHTML=`<svg>${arc(0,.33,"var(--grn)")}${arc(.34,.66,"var(--gold)")}${arc(.67,1,"var(--red)")}${ticks}
+${p==null?"":`<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>`}<circle cx="${cx}" cy="${cy}" r="9" fill="var(--vio)"/>
+<text x="${cx}" y="${cy-r*.42}" text-anchor="middle" font-size="40" font-weight="700" fill="var(--ink)" font-family="Reem Kufi">${p==null?"—":p+"%"}</text>
+<text x="${cx-r}" y="${cy+22}" text-anchor="middle" font-size="13" fill="var(--mute)">بشري</text><text x="${cx+r}" y="${cy+22}" text-anchor="middle" font-size="13" fill="var(--mute)">ذكاء</text></svg>`}
+let lastP=null;const ro=new ResizeObserver(()=>dial(lastP));ro.observe($("dial"));
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function verdictOf(p){return p<35?["غالباً كتابة بشرية","var(--grn)"]:p<65?["مختلط أو معدّل","var(--gold)"]:["غالباً مكتوب بالذكاء الاصطناعي","var(--red)"]}
+function render(p,models,sigs,found){lastP=p;dial(p);const[v,c]=verdictOf(p);$("verdict").textContent=v;$("verdict").style.color=c;
+$("models").innerHTML=(models||[]).slice(0,5).map(m=>`<div class="m"><span>${esc(m.name)}</span><span class="bar"><i style="width:${Math.max(2,Math.min(100,+m.confidence||0))}%"></i></span><span>${Math.round(+m.confidence||0)}%</span></div>`).join("");
+$("sigs").innerHTML=(sigs||[]).map(s=>`<li>${esc(s)}</li>`).join("");
+$("chips").innerHTML=(found||[]).slice(0,14).map(([p,c])=>`<span class="chip">${esc(p)} <b>×${c}</b></span>`).join("")}
+
+function showOut(title,text,hl){$("outCard").hidden=false;$("outTitle").textContent=title;let h=esc(text);(hl||[]).forEach(s=>{const e=esc(s.trim());if(e.length>12)h=h.split(e).join(`<mark>${e}</mark>`)});$("out").innerHTML=h}
+
+const errMsg=e=>({not_granted:"لم تسمح للتطبيق باستخدام Claude.",rate_limited:"وصلت للحد، حاول بعد قليل.",refused:"رُفض الطلب، جرّب نصاً آخر.",prompt_too_large:"النص طويل جداً، قسّمه لأجزاء.",cancelled:"تم الإيقاف."}[e?.code]||"صار خطأ، حاول مرة ثانية.");
+
+// ---------- check ----------
+$("bCheck").onclick=async()=>{const t=src.value.trim();if(words(t)<20){$("st").textContent="الصق نصاً أطول (20 كلمة على الأقل).";return}
+const L=local(t);const guess=guessLocal(t,L);render(L.score,guess,L.sig,L.found);lastHL=[];
+if(!sample){$("st").textContent="فحص محلي فقط.";return}
+$("bCheck").disabled=true;$("st").textContent="جاري التحليل العميق...";
+try{const r=await sample.json(`أنت خبير كشف نصوص الذكاء الاصطناعي. حلّل النص التالي وقدّر احتمال أنه مكتوب بالذكاء الاصطناعي، وخمّن أي برنامج يشبه أسلوبه (ChatGPT, Gemini, Claude, DeepSeek, Copilot, Grok, Meta AI) أو "كاتب بشري". كن واقعياً ولا تبالغ.
+أرجع JSON فقط بهذا الشكل:
+{"ai_probability":0-100,"models":[{"name":"ChatGPT","confidence":0-100}],"signals":["سبب قصير بالعربي"],"suspicious_sentences":["جملة منسوخة حرفياً من النص"]}
+- models: من 3 إلى 5، مرتبة تنازلياً.
+- signals: 3 إلى 6 أسباب محددة.
+- suspicious_sentences: حتى 6 جمل حرفية من النص.
+مؤشرات محلية مساعدة: ${L.sig.join(" | ")||"لا يوجد"}
+
+النص:
+"""${t.slice(0,30000)}"""`,{modelTier:"default"});
+const p=Math.round(Math.max(0,Math.min(100,(+r.ai_probability||0)*.75+L.score*.25)));
+render(p,r.models,[...(r.signals||[]),...L.sig],L.found);lastHL=r.suspicious_sentences||[];
+showOut("الجمل المشبوهة معلّمة بالأصفر",t,lastHL);$("st").textContent="اكتمل الفحص."}
+catch(e){$("st").textContent=errMsg(e)+" (معروض الفحص المحلي)"}finally{$("bCheck").disabled=false}};
+
+function guessLocal(t,L){const low=t.toLowerCase();let g={ChatGPT:20,Gemini:15,Claude:15,DeepSeek:12,"كاتب بشري":Math.max(5,100-L.score)};
+if(/【|turn\d|utm_source=chatgpt/.test(t))g.ChatGPT+=45;if((t.match(/—/g)||[]).length>2)g.ChatGPT+=12;if(/\*\*/.test(t))g.Gemini+=10,g.ChatGPT+=8;if(/delve|tapestry/.test(low))g.ChatGPT+=10;if(/في الختام|ختاماً/.test(t))g.DeepSeek+=6,g.ChatGPT+=6;
+const tot=Object.values(g).reduce((a,b)=>a+b,0);return Object.entries(g).map(([name,v])=>({name,confidence:Math.round(v*100/tot)})).sort((a,b)=>b.confidence-a.confidence)}
+
+// ---------- clean ----------
+$("bClean").onclick=()=>{const t=src.value;if(!t.trim())return;const{t:c,n}=cleanText(t);
+showOut("النص بعد إزالة العلامات",c);$("st").textContent=`أُزيل: ${n.invis} رمز مخفي، ${n.space} مسافة غريبة، ${n.cite+n.utm} أثر اقتباس/رابط، ${n.dash} شرطة طويلة${n.md?"، وتنسيق ماركداون":""}.`};
+
+// ---------- humanize / write ----------
+const RULES=`قواعد الكتابة البشرية:
+- نوّع طول الجمل بشكل واضح: جمل قصيرة جداً وأخرى أطول.
+- لا تستخدم العبارات القالبية: في الختام، تجدر الإشارة، علاوة على ذلك، بالإضافة إلى ذلك، يلعب دوراً، في عالمنا اليوم، مما لا شك فيه، رحلة، تعزيز.
+- لا عناوين ماركداون، لا نجوم، لا نقاط إلا إذا كان النص الأصلي يحتاج قائمة حقيقية. لا شرطة طويلة —.
+- ابدأ مباشرة بالفكرة بدون مقدمة عامة، وانهِ بشكل طبيعي بدون "خلاصة القول".
+- استخدم أمثلة ملموسة وتفاصيل صغيرة وروابط منطقية بسيطة (لكن، لهذا، بعدها).
+- اكتب كأن شخصاً عراقياً متعلماً كتبها بيده، بنبرة إنسانية، مع بعض الرأي الشخصي حيث يناسب.
+- لا تخترع أرقاماً أو مصادر أو أسماء غير موجودة.
+- أعد النص فقط بدون أي شرح قبله أو بعده.`;
+async function stream(prompt,title,stEl){$("bStop").hidden=false;ctl=new AbortController();showOut(title,"...");stEl.textContent="جاري الكتابة...";
+try{const{truncated}=await sample(prompt,{signal:ctl.signal,cache:false,onText:({text})=>{$("out").textContent=text}});
+const fin=cleanText($("out").textContent).t;$("out").textContent=fin;stEl.textContent=truncated?"انقطع النص لطوله، جرّب طولاً أقصر.":"اكتمل. اضغط «افحص النص» بعد وضعه بالخانة للتأكد."}
+catch(e){if(e.text)$("out").textContent=e.text;stEl.textContent=errMsg(e)}finally{$("bStop").hidden=true}}
+$("bStop").onclick=()=>ctl?.abort();
+$("bHuman").onclick=()=>{const t=cleanText(src.value).t;if(words(t)<10){$("st").textContent="الصق النص أولاً.";return}
+stream(`أعد كتابة هذا ${$("kind").value} بأسلوب بشري طبيعي، ${$("tone").value}، ${$("len").value}. حافظ على كل المعلومات والأفكار والأسماء.
+${RULES}
+
+النص:
+"""${t.slice(0,30000)}"""`,"النص بأسلوب بشري",$("st"))};
+$("bWrite").onclick=()=>{const tp=$("topic").value.trim();if(!tp){$("wst").textContent="اكتب الموضوع أولاً.";return}
+document.querySelector('.tab[data-v=check]').click();
+stream(`اكتب ${$("wKind").value} عن: ${tp}. الأسلوب: ${$("wTone").value}. الطول: ${$("wLen").value}.
+${$("wNotes").value.trim()?"ملاحظات: "+$("wNotes").value.trim():""}
+${$("wKind").value==="قصة"?"اجعلها قصة بحوار وشخصيات وتفاصيل حسية ونهاية غير متوقعة قليلاً.":"قسّمه لفقرات واضحة، ويمكن وضع عنوان بسيط في سطر لوحده لكل قسم بدون رموز."}
+${RULES}`,"النص الجديد",$("st"))};
+
+// ---------- output actions ----------
+async function copy(txt,btn){try{await navigator.clipboard.writeText(txt);const o=btn.textContent;btn.textContent="تم النسخ ✓";setTimeout(()=>btn.textContent=o,1500)}catch(e){btn.textContent="انسخ يدوياً"}}
+$("bCopy").onclick=e=>copy($("out").textContent,e.target);
+$("bPost").onclick=e=>copy($("post").textContent,e.target);
+$("bUse").onclick=()=>{src.value=$("out").textContent;src.oninput();window.scrollTo({top:0,behavior:"smooth"})};
+$("bSave").onclick=async()=>{if(!downloads){$("st").textContent="الحفظ غير متاح هنا، استخدم النسخ.";return}try{await downloads.save({filename:"IBRA-HUMAN.txt",data:"﻿"+$("out").textContent})}catch(e){$("st").textContent="لم يتم الحفظ."}};
+
+// sample text so the first view works
+src.value=`في عالمنا اليوم، يلعب الذكاء الاصطناعي دوراً محورياً في تعزيز جودة التعليم. علاوة على ذلك، فإنه يساعد الطلاب على فهم المواد بشكل أعمق. تجدر الإشارة إلى أن هذه التقنية — رغم فوائدها — تحمل بعض التحديات. بالإضافة إلى ذلك، يجب على المعلمين التكيف مع هذه التغيرات بشكل مستمر. في الختام، يمكن القول إن الذكاء الاصطناعي يمثل رحلة جديدة نحو مستقبل تعليمي أفضل.`;
+src.oninput();const L0=local(src.value);render(L0.score,guessLocal(src.value,L0),L0.sig,L0.found);
+}
+</script>
+
+</body></html>
