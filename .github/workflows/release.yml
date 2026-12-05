@@ -1,7 +1,9 @@
 name: Release
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['VERSION']
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -9,9 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Read version
+        run: echo "V=$(tr -d ' \n\r' < VERSION)" >> "$GITHUB_ENV"
       - name: Build zip
         run: |
-          V="${GITHUB_REF_NAME}"
           mkdir -p IBRA-HUMAN
           cp index.html "IBRA-HUMAN/IBRA HUMAN.html"
           cp release/welcome.txt "IBRA-HUMAN/اهلا وسهلا - معلومات المطور.txt"
@@ -20,8 +23,10 @@ jobs:
           cp index.html "IBRA-HUMAN.html"
       - uses: softprops/action-gh-release@v2
         with:
-          name: IBRA HUMAN ${{ github.ref_name }}
+          tag_name: ${{ env.V }}
+          target_commitish: ${{ github.sha }}
+          name: IBRA HUMAN ${{ env.V }}
           body_path: telegram-post.txt
           files: |
-            IBRA-HUMAN-${{ github.ref_name }}.zip
+            IBRA-HUMAN-${{ env.V }}.zip
             IBRA-HUMAN.html
